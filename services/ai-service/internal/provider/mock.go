@@ -214,12 +214,14 @@ func (e *ExternalAIProvider) Name() string {
 }
 
 func (e *ExternalAIProvider) PredictETA(ctx context.Context, req ETARequest) (ETAResponse, error) {
-	// TODO: Implement actual API call to external AI service
-	// For now, fall back to mock logic
+	// TODO: Implement actual API call to external AI service for ETA prediction
+	// For now, use mock logic
 	return NewMockAIProvider().PredictETA(ctx, req)
 }
 
 func (e *ExternalAIProvider) AnalyzeRisk(ctx context.Context, req RiskRequest) (RiskResponse, error) {
+	// TODO: Implement actual API call to external AI service for risk analysis
+	// For now, use mock logic
 	return NewMockAIProvider().AnalyzeRisk(ctx, req)
 }
 
