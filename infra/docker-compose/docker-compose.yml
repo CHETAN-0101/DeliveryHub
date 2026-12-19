@@ -11,8 +11,8 @@ services:
     container_name: deliveryhub-eureka-server
     environment:
       - EUREKA_SERVER_PORT=8761
-      - EUREKA_USER=${EUREKA_USER:-admin}
-      - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
+      - EUREKA_USER=${EUREKA_USER}
+      - EUREKA_PASSWORD=${EUREKA_PASSWORD}
       - EUREKA_HOSTNAME=eureka-server
       - KEYCLOAK_URL=${KEYCLOAK_URL:-http://keycloak:8080}
       - KEYCLOAK_REALM=${KEYCLOAK_REALM:-deliveryhub}
@@ -114,8 +114,8 @@ services:
     container_name: deliveryhub-keycloak
     command: start-dev --import-realm
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_HOSTNAME_STRICT: "false"
       KC_HOSTNAME_STRICT_HTTPS: "false"
       KC_HTTP_ENABLED: "true"
@@ -285,8 +285,8 @@ services:
       - EUREKA_ENABLED=true
       - EUREKA_HOST=eureka-server
       - EUREKA_PORT=8761
-      - EUREKA_USER=${EUREKA_USER:-admin}
-      - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
+      - EUREKA_USER=${EUREKA_USER}
+      - EUREKA_PASSWORD=${EUREKA_PASSWORD}
       - HOSTNAME=order-service
     ports:
       - "8081:8081"
@@ -344,7 +344,6 @@ services:
       - GRPC_PORT_INT=9096
     ports:
       - "8082:8082"
-      - "9096:9096"
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -398,7 +397,6 @@ services:
       - GRPC_PORT_INT=9097
     ports:
       - "8083:8083"
-      - "9097:9097"
     depends_on:
       eureka-server:
         condition: service_healthy
@@ -443,8 +441,8 @@ services:
       - EUREKA_ENABLED=true
       - EUREKA_HOST=eureka-server
       - EUREKA_PORT=8761
-      - EUREKA_USER=${EUREKA_USER:-admin}
-      - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
+      - EUREKA_USER=${EUREKA_USER}
+      - EUREKA_PASSWORD=${EUREKA_PASSWORD}
       - HOSTNAME=notification-service
       # Notification Providers
       - SENDGRID_API_KEY=${SENDGRID_API_KEY:-}
@@ -510,7 +508,6 @@ services:
       - GRPC_PORT_INT=9098
     ports:
       - "8085:8085"
-      - "9098:9098"
     depends_on:
       eureka-server:
         condition: service_healthy

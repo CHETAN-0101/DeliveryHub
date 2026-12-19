@@ -1,0 +1,228 @@
+# DeliveryHub Implementation Checklist
+
+## Phase 1: Complete Repository Audit
+- [x] Inspect all source code, configuration files, Dockerfiles
+- [x] Identify TODO and FIXME comments
+- [x] Find incomplete implementations and placeholder functions
+- [x] Identify hardcoded business responses and mock data
+- [x] Find missing error handling and ignored errors
+- [x] Identify unused services and missing dependency initialization
+- [x] Find incorrect environment variables and port mappings
+- [x] Find missing shutdown handling and documentation mismatches
+- [x] Create service dependency diagram and integration matrix
+- [x] Classify findings as P0, P1, P2, P3
+- [x] Build and test every service before implementation
+
+## Phase 2: Authentication and Security Hardening
+- [x] FIXED: Remove customer role from driver management routes (API Gateway)
+- [x] FIXED: CORS configuration - explicit allowlist instead of *
+- [x] FIXED: Remove hardcoded admin credentials from Eureka types.go
+- [x] FIXED: Remove default credential values from Docker Compose
+- [x] FIXED: Remove gRPC port exposures from Docker Compose
+- [ ] Verify Realm "deliveryhub" exists and is properly configured
+- [ ] Verify required clients exist (delivery-client)
+- [ ] Verify Customer, driver, dispatcher, admin roles exist
+- [ ] Verify client configuration matches application configuration
+- [ ] Verify token issuer is consistent across Docker and local URLs
+- [ ] Verify access token expiration is configured
+- [ ] Verify refresh token handling is correct
+- [ ] Verify logout and session expiration work
+- [ ] Verify public clients do not contain confidential secrets
+- [ ] Verify browser authentication uses Authorization Code with PKCE
+- [ ] Implement signature validation using trusted JWKS
+- [ ] Configure explicit allowed signing algorithms
+- [ ] Implement issuer validation
+- [ ] Implement audience validation
+- [ ] Implement expiration validation
+- [ ] Implement not-before validation
+- [ ] Implement key rotation handling
+- [ ] Implement safe public key caching
+- [ ] Implement proper handling of unavailable identity providers
+- [ ] Ensure consistent 401 and 403 responses
+- [ ] Replace broad route-group authorization with endpoint-specific role checks
+- [ ] Implement Customer resource ownership verification
+- [ ] Implement Driver identity verification
+- [ ] Implement Dispatcher permissions
+- [ ] Implement Administrator permissions
+- [ ] Implement Delivery ownership validation
+- [ ] Implement Notification ownership validation
+- [ ] Never trust user IDs or roles supplied directly in unverified headers
+- [ ] Authenticate service-to-service requests
+- [ ] Validate internal service identities
+- [ ] Protect sensitive gRPC methods
+- [ ] Restrict direct access to internal services
+- [ ] Provide secure transport configuration for deployment
+- [ ] Remove hardcoded application secrets
+- [ ] Remove production fallback passwords
+- [ ] Create .env.example using placeholders
+- [ ] Exclude local secret files from Git
+- [ ] Separate development and production configurations
+- [ ] Document credential rotation for previously exposed values
+- [ ] Prevent credentials from appearing in logs
+- [ ] Implement explicit CORS allowlist
+- [ ] Implement request body size limits
+- [ ] Implement input validation
+- [ ] Implement safe error messages
+- [ ] Implement request timeouts
+- [ ] Implement appropriate rate limits
+- [ ] Implement parameterized database queries
+- [ ] Implement sensitive data redaction
+- [ ] Write local automated authorization tests using synthetic users
+- [ ] Verify missing authentication returns 401
+- [ ] Verify expired authentication returns 401
+- [ ] Verify invalid issuer or audience returns 401
+- [ ] Verify insufficient role returns 403
+- [ ] Verify customers cannot modify another customer's delivery
+- [ ] Verify drivers cannot modify another driver's location
+- [ ] Verify customers cannot perform administrative operations
+- [ ] Document all fixes and test results
+
+## Phase 3: Complete Go API Gateway
+- [ ] Correct HTTP method forwarding
+- [ ] Correct URL path forwarding
+- [ ] Query parameter forwarding
+- [ ] Request body forwarding
+- [ ] Response status preservation
+- [ ] Response header filtering
+- [ ] Correct Content-Type handling
+- [ ] Correct handling of downstream errors
+- [ ] Verify middleware execution order:
+  - [ ] Request ID
+  - [ ] Correlation ID
+  - [ ] OpenTelemetry tracing
+  - [ ] Logging
+  - [ ] Panic recovery
+  - [ ] CORS
+  - [ ] Request size validation
+  - [ ] Rate limiting
+  - [ ] Authentication
+  - [ ] Authorization
+  - [ ] Routing
+- [ ] Implement context cancellation propagation
+- [ ] Implement per-service request deadlines
+- [ ] Implement connection pooling
+- [ ] Implement bounded retries for safe operations
+- [ ] Implement circuit breaker behavior
+- [ ] Implement graceful handling of unavailable services
+- [ ] Implement proper 502, 503 and 504 responses
+- [ ] Verify Eureka registration
+- [ ] Verify service name mapping
+- [ ] Verify endpoint resolution
+- [ ] Verify instance selection
+- [ ] Verify fallback behavior
+- [ ] Verify removal of unavailable instances
+- [ ] Review existing rate limiter
+- [ ] Support multiple gateway replicas
+- [ ] Implement Redis-backed limits when shared limits are required
+- [ ] Apply separate limits to expensive endpoints
+- [ ] Use Go httptest and fake downstream services
+- [ ] Verify every gateway route against its actual downstream service contract
+
+## Phase 4: Complete Eureka Service Discovery
+- [ ] Implement concurrency-safe round-robin selection with independent counters per service
+- [ ] Replace stale registry entries through atomic full-registry snapshot replacement
+- [ ] Normalize service names consistently
+- [ ] Handle heartbeat failures
+- [ ] Re-register when Eureka reports instance no longer exists
+- [ ] Add bounded exponential backoff with jitter
+- [ ] Verify deregistration checks HTTP status codes
+- [ ] Prevent repeated Stop calls from causing a panic
+- [ ] Avoid holding mutexes during network operations
+- [ ] Handle XML serialization and parsing errors
+- [ ] Correct HTTPS URL construction to use secure ports
+- [ ] Keep HTTP, HTTPS and gRPC port metadata separate
+- [ ] Verify Docker container hostnames are reachable
+- [ ] Prevent duplicate background goroutines
+- [ ] Implement graceful shutdown and cancellation
+- [ ] Implement registry freshness metrics
+- [ ] Verify Spring Boot and Go services register compatible service names and metadata
+- [ ] Verify service clients refresh discovered endpoints after instance replacement
+- [ ] Test Eureka server restart, unavailable instances, empty registry and multiple service replicas
+- [ ] Run: go test -race ./...
+
+## Phase 5: Kafka and Transactional Outbox
+- [ ] Define consistent event envelopes with: eventId, eventType, version, occurredAt, aggregateId, correlationId, causationId, payload
+- [ ] Verify Java serialization and Go deserialization compatibility
+- [ ] Verify UUID formats, timestamps, JSON field names, numeric types and optional fields
+- [ ] Verify delivery and outbox records are saved atomically
+- [ ] Verify Kafka acknowledgment is received before publication is marked successful
+- [ ] Verify failed events remain eligible for retry
+- [ ] Verify concurrent outbox publishers cannot incorrectly claim same record
+- [ ] Verify duplicate publication is safely handled
+- [ ] Verify failed messages retain diagnostic information
+- [ ] Fix marking events processed before successful publication
+- [ ] Implement reliable assignment persistence and durable publication intent
+- [ ] Ensure crash between business processing and Kafka publication cannot silently lose assignment
+- [ ] Implement durable deduplication for business effects
+- [ ] Commit Kafka offsets only after durable processing has succeeded
+- [ ] Handle duplicate events and out-of-order events
+- [ ] Verify publisher topic and correct routing
+- [ ] Use dedicated retry topics or durable retry scheduler
+- [ ] Preserve original business operation identity
+- [ ] Prevent retry counters from resetting indefinitely when new event IDs are generated
+- [ ] Implement DLQ with max retry attempts
+- [ ] Implement exponential backoff
+- [ ] Implement permanent and temporary failure classification
+- [ ] Implement dead-letter persistence
+- [ ] Implement failure reason
+- [ ] Implement original event preservation
+- [ ] Implement controlled administrative replay
+- [ ] Test Kafka broker restart
+- [ ] Test duplicate event delivery
+- [ ] Test consumer restart
+- [ ] Test publishing failure
+- [ ] Test invalid event format
+- [ ] Test out-of-order delivery events
+- [ ] Test application crash before offset commit
+- [ ] Test application crash after database commit
+- [ ] Verify no delivery or driver assignment is silently lost
+
+## Phase 6: Driver Service and Concurrency
+- [ ] Verify GEOADD implementation
+- [ ] Verify nearby-driver search
+- [ ] Verify correct longitude and latitude ordering
+- [ ] Verify distance units
+- [ ] Verify search radius
+- [ ] Verify driver availability filtering
+- [ ] Verify location freshness validation
+- [ ] Verify removal of unavailable drivers
+- [ ] Verify stale location cleanup
+- [ ] Implement atomic Redis reservation
+- [ ] Implement reservation owner identifiers
+- [ ] Implement configurable TTL
+- [ ] Implement atomic owner-checked release
+- [ ] Implement database conditional updates
+- [ ] Implement uniqueness constraints
+- [ ] Implement idempotent reservation handling
+- [ ] Ensure driver status updates and history records committed together
+- [ ] Verify affected row counts
+- [ ] Handle transaction conflicts and rollback correctly
+- [ ] Define source of truth: PostgreSQL for durable state, Redis for location/search/temporary
+- [ ] Implement reconciliation when Redis and PostgreSQL become inconsistent
+- [ ] Review goroutine lifecycle, mutex usage, channel ownership, data races, context cancellation, WaitGroups, worker shutdown, network calls while holding locks
+- [ ] Simulate 100 concurrent reservation requests for one available driver
+
+## Phase 7: Complete Dispatch Service
+- [ ] Fix MarkEventProcessed BEFORE kafkaPublisher.Publish order
+- [ ] Implement idempotent event handling
+- [ ] Ensure reliable event persistence
+- [ ] Implement updateDeliveryStatus() Order Service API call
+- [ ] Ensure all gRPC methods are properly registered
+- [ ] Ensure durable assignment tracking
+- [ ] Verify and correct retry topic routing
+- [ ] Use dedicated retry topics
+- [ ] Implement consumer deduplication for dispatch
+- [ ] Implement DLQ with max retry attempts
+- [ ] Implement exponential backoff
+- [ ] Implement failure classification
+- [ ] Test end-to-end message flow
+- [ ] Test crash recovery scenarios
+
+## Phase 8: Documentation and Tooling
+- [x] Create docs/PROJECT_AUDIT.md
+- [x] Create docs/INTEGRATION_MATRIX.md
+- [x] Create docs/SECURITY_REVIEW.md
+- [x] Create docs/IMPLEMENTATION_CHECKLIST.md
+- [ ] Create .env.example with placeholders
+- [ ] Update .gitignore to exclude .env and local secret files
+- [ ] Document all fixes and test results

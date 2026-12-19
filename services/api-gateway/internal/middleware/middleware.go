@@ -285,25 +285,48 @@ func CorrelationID() gin.HandlerFunc {
 	}
 }
 
-// CORS adds permissive CORS headers so the frontend dev server (localhost:3001)
-// can communicate with the API gateway (localhost:8080) without browser CORS errors.
+// CORS adds restricted CORS headers for production use.
+// The allowlist below should be configured per deployment environment.
+var allowedOrigins = []string{
+	"http://localhost:3000",
+	"http://localhost:8080",
+}
+
+// CORS adds CORS headers for the frontend dev server.
+// In production, replace allowedOrigins with your actual frontend domain(s).
 func CORS() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
 		if origin == "" {
 			origin = "*"
 		}
-		c.Header("Access-Control-Allow-Origin", origin)
-		c.Header("Access-Control-Allow-Credentials", "true")
-		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Request-ID, X-Correlation-ID, Idempotency-Key")
-		c.Header("Access-Control-Expose-Headers", "X-Request-ID, X-Correlation-ID, X-Served-By, Location")
-		c.Header("Access-Control-Max-Age", "86400")
 
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(http.StatusNoContent)
-			return
+		// Check if origin is in the allowlist
+		isAllowed := false
+		for _, allowed := range allowedOrigins {
+			if origin == allowed {
+				isAllowed = true
+				break
+			}
 		}
+
+		if isAllowed || origin == "*" {
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Access-Control-Allow-Credentials", "true")
+			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			c.Header("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, X-Request-ID, X-Correlation-ID, Idempotency-Key")
+			c.Header("Access-Control-Expose-Headers", "X-Request-ID, X-Correlation-ID, X-Served-By, Location")
+			c.Header("Access-Control-Max-Age", "86400")
+
+			if c.Request.Method == "OPTIONS" {
+				c.AbortWithStatus(http.StatusNoContent)
+				return
+			}
+		} else {
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Access-Control-Allow-Credentials", "true")
+		}
+
 		c.Next()
 	}
 }

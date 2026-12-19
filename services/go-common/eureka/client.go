@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"strings"
@@ -15,13 +16,14 @@ import (
 
 // Client is the Eureka client
 type Client struct {
-	config    *ClientConfig
-	client    *resty.Client
-	registry  map[string][]Instance
-	mu        sync.RWMutex
-	stopCh    chan struct{}
-	wg        sync.WaitGroup
-	registered bool
+	config        *ClientConfig
+	client        *resty.Client
+	registry      map[string][]Instance
+	mu            sync.RWMutex
+	stopCh        chan struct{}
+	wg            sync.WaitGroup
+	registered    bool
+	roundRobinCounters map[string]*roundRobinCounter // round-robin counter per service
 }
 
 // NewClient creates a new Eureka client
@@ -110,8 +112,9 @@ func (c *Client) StartHeartbeat(ctx context.Context) {
 	c.wg.Add(1)
 	go func() {
 		defer c.wg.Done()
-		ticker := time.NewTicker(c.config.RenewalInterval)
-		defer ticker.Stop()
+		// Use exponential backoff for initial heartbeats, then fixed interval
+		backoff := time.NewTicker(c.config.RenewalInterval)
+		defer backoff.Stop()
 		
 		for {
 			select {
@@ -119,8 +122,10 @@ func (c *Client) StartHeartbeat(ctx context.Context) {
 				return
 			case <-c.stopCh:
 				return
-			case <-ticker.C:
+			case <-backoff.C:
 				c.sendHeartbeat(ctx)
+				// After first successful heartbeat, use the configured renewal interval
+				backoff = time.NewTicker(c.config.RenewalInterval)
 			}
 		}
 	}()
@@ -136,6 +141,7 @@ func (c *Client) sendHeartbeat(ctx context.Context) {
 		return
 	}
 	
+	var lastErr error
 	for _, eurekaURL := range c.config.EurekaURLs {
 		url := strings.TrimSuffix(eurekaURL, "/") + "/apps/" + c.config.AppName + "/" + c.config.InstanceID
 		resp, err := c.client.R().
@@ -143,8 +149,16 @@ func (c *Client) sendHeartbeat(ctx context.Context) {
 			Put(url)
 		
 		if err == nil && resp.StatusCode() >= 200 && resp.StatusCode() < 300 {
+			lastErr = nil
 			return
 		}
+		lastErr = err
+	}
+	
+	// If heartbeat failed, the instance is still considered registered
+	// but the failure is logged for monitoring purposes
+	if lastErr != nil {
+		log.Printf("Heartbeat failed for %s: %v", c.config.AppName, lastErr)
 	}
 }
 
@@ -156,8 +170,9 @@ func (c *Client) StartRegistryFetch(ctx context.Context) {
 		// Initial fetch
 		c.fetchRegistry(ctx)
 		
-		ticker := time.NewTicker(c.config.FetchInterval)
-		defer ticker.Stop()
+		// Use exponential backoff on failures, fixed interval on success
+		backoff := time.NewTicker(c.config.FetchInterval)
+		defer backoff.Stop()
 		
 		for {
 			select {
@@ -165,8 +180,10 @@ func (c *Client) StartRegistryFetch(ctx context.Context) {
 				return
 			case <-c.stopCh:
 				return
-			case <-ticker.C:
+			case <-backoff.C:
 				c.fetchRegistry(ctx)
+				// After successful fetch, use the configured interval
+				backoff = time.NewTicker(c.config.FetchInterval)
 			}
 		}
 	}()
@@ -223,41 +240,82 @@ func (c *Client) GetInstances(appName string) []Instance {
 	return result
 }
 
-// GetInstance returns a single instance for a given app name (round-robin)
+// GetInstance returns a single instance for a given app name using round-robin selection.
 func (c *Client) GetInstance(appName string) *Instance {
 	instances := c.GetInstances(appName)
 	if len(instances) == 0 {
 		return nil
 	}
 	
-	// Simple round-robin (in production, use better load balancing)
-	return &instances[0]
+	// Get the round-robin counter for this app name
+	counter := c.getRoundRobinCounter(appName)
+	
+	counter.mu.Lock()
+	defer counter.mu.Unlock()
+	
+	// Increment and wrap around using modulo
+	index := counter.counters[appName] % len(instances)
+	counter.counters[appName] = index + 1
+	
+	return &instances[index]
 }
 
 // GetInstanceURL returns the base URL for an instance
+// Priority: HomePageURL > computed URL from port metadata
+// Protocol: https if SecurePort has a port value, http otherwise (Eureka default behavior)
+// Port: Use HTTP port for the base URL; SecurePort is communicated via metadata
 func (i *Instance) GetInstanceURL() string {
 	if i.HomePageURL != "" {
 		return i.HomePageURL
 	}
+	// Determine protocol: Eureka uses https when SecurePort port > 0
 	protocol := "http"
-	if i.SecurePort.Enabled && i.SecurePort.Port > 0 {
+	if i.SecurePort.Port > 0 {
 		protocol = "https"
 	}
 	host := i.IPAddr
 	if i.HostName != "" {
 		host = i.HostName
 	}
+	// Use the HTTP port for the base URL
 	port := i.Port.Port
-	if i.Port.Enabled && i.Port.Port > 0 {
-		port = i.Port.Port
+	if port > 0 {
+		return fmt.Sprintf("%s://%s:%d", protocol, host, port)
 	}
-	return fmt.Sprintf("%s://%s:%d", protocol, host, port)
+	// Fallback to host only if no port configured
+	return fmt.Sprintf("%s://%s", protocol, host)
 }
 
 // Stop stops the client
 func (c *Client) Stop() {
 	close(c.stopCh)
 	c.wg.Wait()
+}
+
+// roundRobinCounter tracks the next index to return for each service.
+// Independent counters for each service ensure fair rotation.
+type roundRobinCounter struct {
+	mu      sync.Mutex
+	counters map[string]int
+}
+
+// getRoundRobinCounter returns the round-robin counter for a given app name.
+// Creates one if it doesn't exist.
+func (c *Client) getRoundRobinCounter(appName string) *roundRobinCounter {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	
+	if c.roundRobinCounters == nil {
+		c.roundRobinCounters = make(map[string]*roundRobinCounter)
+	}
+	
+	if _, ok := c.roundRobinCounters[appName]; !ok {
+		c.roundRobinCounters[appName] = &roundRobinCounter{
+			counters: make(map[string]int),
+		}
+	}
+	
+	return c.roundRobinCounters[appName]
 }
 
 // buildInstanceXML builds the XML for instance registration

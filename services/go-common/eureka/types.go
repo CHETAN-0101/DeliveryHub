@@ -97,10 +97,12 @@ type ClientConfig struct {
 }
 
 // DefaultClientConfig returns a default configuration
+// Username and Password should be set via environment variables or config.
+// EurekaURLs should also be configured for the deployment environment.
 func DefaultClientConfig(appName string) *ClientConfig {
 	hostname, _ := getHostname()
 	return &ClientConfig{
-		EurekaURLs:       []string{"http://admin:admin@localhost:8761/eureka"},
+		EurekaURLs:       []string{},
 		AppName:          appName,
 		InstanceID:       appName + ":" + hostname + ":" + uuid.New().String()[:8],
 		HostName:         hostname,
@@ -118,7 +120,8 @@ func DefaultClientConfig(appName string) *ClientConfig {
 		},
 		RenewalInterval:  30 * time.Second,
 		FetchInterval:    30 * time.Second,
-		Username:         "admin",
-		Password:         "admin",
+		// Username and Password must be set via configuration - never hardcoded
+		Username:         "",
+		Password:         "",
 	}
 }

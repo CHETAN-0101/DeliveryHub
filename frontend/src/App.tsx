@@ -18,6 +18,7 @@ import NotificationsPage from './pages/Notifications';
 import SettingsPage from './pages/Settings';
 import AdminPanelPage from './pages/AdminPanel';
 import LoginPage from './pages/Login';
+import CustomerPortal from './customer/CustomerPortal';
 
 // ---- Global Error Boundary ----
 interface EBState { hasError: boolean; message: string }
@@ -78,10 +79,16 @@ class ErrorBoundary extends Component<{ children: ReactNode }, EBState> {
 
 // ---- App Shell ----
 function AppShell() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   if (!isAuthenticated) {
     return <LoginPage />;
+  }
+
+  // Customers get a completely separate, customer-focused portal. Admin,
+  // driver and dispatcher roles keep the existing application shell below.
+  if (user?.role === 'customer') {
+    return <CustomerPortal />;
   }
 
   return (

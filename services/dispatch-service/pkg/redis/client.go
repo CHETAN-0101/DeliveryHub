@@ -12,10 +12,11 @@ import (
 	"github.com/google/uuid"
 )
 
-type DispatchRedisClient struct {
-	client *redis.Client
-}
+// scheduledRetriesKey is the Redis key for storing scheduled retry entries.
+// Each entry is a sorted set member (event ID) with a score (unix nanosecond timestamp).
+const scheduledRetriesKey = "deliveryhub:scheduled_retries"
 
+// DispatchEventEntry represents a dispatch event stored in Redis.
 type DispatchEventEntry struct {
 	ID        string    `json:"id"`
 	Type      string    `json:"type"`
@@ -25,6 +26,7 @@ type DispatchEventEntry struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
+// DispatchStats represents dispatch statistics.
 type DispatchStats struct {
 	Started     int     `json:"started"`
 	Assigned    int     `json:"assigned"`
@@ -34,10 +36,17 @@ type DispatchStats struct {
 	SuccessRate float64 `json:"successRate"`
 }
 
+// DispatchRedisClient is the Redis client for the dispatch service.
+type DispatchRedisClient struct {
+	client *redis.Client
+}
+
+// NewDispatchRedisClient creates a new DispatchRedisClient.
 func NewDispatchRedisClient(client *redis.Client) *DispatchRedisClient {
 	return &DispatchRedisClient{client: client}
 }
 
+// RecordEvent records a dispatch event to the events list.
 func (r *DispatchRedisClient) RecordEvent(ctx context.Context, event DispatchEventEntry) error {
 	if event.ID == "" {
 		event.ID = uuid.NewString()
@@ -56,10 +65,12 @@ func (r *DispatchRedisClient) RecordEvent(ctx context.Context, event DispatchEve
 	return err
 }
 
+// IncrementStat increments a dispatch statistic counter.
 func (r *DispatchRedisClient) IncrementStat(ctx context.Context, name string) error {
 	return r.client.HIncrBy(ctx, "dispatch:stats", name, 1).Err()
 }
 
+// GetRecentEvents returns recent dispatch events from the list.
 func (r *DispatchRedisClient) GetRecentEvents(ctx context.Context, limit int) ([]DispatchEventEntry, error) {
 	values, err := r.client.LRange(ctx, "dispatch:events", 0, int64(limit-1)).Result()
 	if err != nil {
@@ -75,6 +86,7 @@ func (r *DispatchRedisClient) GetRecentEvents(ctx context.Context, limit int) ([
 	return events, nil
 }
 
+// GetStats returns dispatch statistics.
 func (r *DispatchRedisClient) GetStats(ctx context.Context) (DispatchStats, error) {
 	values, err := r.client.HGetAll(ctx, "dispatch:stats").Result()
 	if err != nil {
@@ -95,18 +107,21 @@ func (r *DispatchRedisClient) GetStats(ctx context.Context) (DispatchStats, erro
 }
 
 // Event processing tracking
+
 func (r *DispatchRedisClient) IsEventProcessed(ctx context.Context, eventID uuid.UUID) (bool, error) {
 	key := fmt.Sprintf("event:processed:%s", eventID.String())
 	result, err := r.client.Exists(ctx, key).Result()
 	return result > 0, err
 }
 
+// MarkEventProcessed marks a delivery event as processed with a 24-hour TTL.
 func (r *DispatchRedisClient) MarkEventProcessed(ctx context.Context, eventID uuid.UUID) error {
 	key := fmt.Sprintf("event:processed:%s", eventID.String())
 	return r.client.Set(ctx, key, "1", 24*time.Hour).Err()
 }
 
 // Dispatch locking
+
 func (r *DispatchRedisClient) AcquireDispatchLock(ctx context.Context, deliveryID uuid.UUID) (bool, error) {
 	key := fmt.Sprintf("lock:dispatch:%s", deliveryID.String())
 	return r.client.SetNX(ctx, key, "1", 30*time.Second).Result()
@@ -118,6 +133,7 @@ func (r *DispatchRedisClient) ReleaseDispatchLock(ctx context.Context, deliveryI
 }
 
 // Assignment storage
+
 func (r *DispatchRedisClient) SaveAssignment(ctx context.Context, deliveryID, driverID uuid.UUID) error {
 	key := fmt.Sprintf("assignment:%s", deliveryID.String())
 	data := map[string]interface{}{
@@ -151,6 +167,7 @@ func (r *DispatchRedisClient) GetAssignment(ctx context.Context, deliveryID uuid
 }
 
 // Saga state management
+
 func (r *DispatchRedisClient) SaveSaga(ctx context.Context, saga *model.AssignmentSaga) error {
 	key := fmt.Sprintf("saga:%s", saga.SagaID.String())
 	data, err := json.Marshal(saga)
@@ -196,6 +213,7 @@ func (r *DispatchRedisClient) UpdateSagaState(ctx context.Context, sagaID uuid.U
 }
 
 // Dead Letter Queue
+
 func (r *DispatchRedisClient) AddToDLQ(ctx context.Context, event *model.DeadLetterEvent) error {
 	key := fmt.Sprintf("dlq:%s", event.OriginalTopic)
 	data, err := json.Marshal(event)
@@ -232,6 +250,7 @@ func (r *DispatchRedisClient) RemoveFromDLQ(ctx context.Context, topic string, e
 }
 
 // Retry tracking
+
 func (r *DispatchRedisClient) IncrementRetryCount(ctx context.Context, eventID uuid.UUID) (int, error) {
 	key := fmt.Sprintf("retry:%s", eventID.String())
 	count, err := r.client.Incr(ctx, key).Result()
@@ -249,4 +268,45 @@ func (r *DispatchRedisClient) GetRetryCount(ctx context.Context, eventID uuid.UU
 		return 0, nil
 	}
 	return count, err
+}
+
+// --- Scheduled retry scheduling using Redis sorted set ---
+
+// ScheduleRetry adds a retry event to the sorted set with a score for timing.
+// The score should be the unix nanosecond timestamp when the retry should be processed.
+func (r *DispatchRedisClient) ScheduleRetry(ctx context.Context, eventID uuid.UUID, score float64) error {
+	key := scheduledRetriesKey
+	// ZAdd adds the member with the given score
+	return r.client.ZAdd(ctx, key, &redis.Z{Score: score, Member: eventID.String()}).Err()
+}
+
+// GetDueRetries returns all scheduled retries that are due for processing.
+// It scans all members of the sorted set and checks if their score (retry time)
+// is <= current time. Due retries are NOT removed from the set - the caller should
+// call ClearScheduledRetry for each processed event.
+func (r *DispatchRedisClient) GetDueRetries(ctx context.Context) ([]string, error) {
+	// ZRange returns all members from the sorted set (no score filtering in Redis)
+	members, err := r.client.ZRange(ctx, scheduledRetriesKey, 0, -1).Result()
+	if err != nil {
+		return nil, err
+	}
+
+	var dueIDs []string
+	now := float64(time.Now().UnixNano())
+	for _, member := range members {
+		// Get the score (retry time) for each member
+		scoref := r.client.ZScore(ctx, scheduledRetriesKey, member).Val()
+		// Due if score <= current time
+		if scoref <= now {
+			dueIDs = append(dueIDs, member)
+		}
+	}
+	return dueIDs, nil
+}
+
+// ClearScheduledRetry removes a retry event from the sorted set.
+func (r *DispatchRedisClient) ClearScheduledRetry(ctx context.Context, eventID uuid.UUID) error {
+	key := scheduledRetriesKey
+	// ZRem removes the member from the sorted set
+	return r.client.ZRem(ctx, key, eventID.String()).Err()
 }

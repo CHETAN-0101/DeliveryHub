@@ -149,7 +149,7 @@ func main() {
 		// Driver service routes
 		if driverClient := getServiceClient(serviceClients, "driver-service", cfg.DriverServiceURL, "driver-service"); driverClient != nil {
 			drivers := protected.Group("/drivers")
-			drivers.Use(authMiddleware.RequireRoles("driver", "dispatcher", "admin", "customer"))
+			drivers.Use(authMiddleware.RequireRoles("driver", "dispatcher", "admin"))
 			{
 				drivers.Any("", driverClient.HandleWithPrefix("/api/v1/drivers"))
 				drivers.Any("/*path", driverClient.HandleWithPrefix("/api/v1/drivers"))
@@ -169,7 +169,7 @@ func main() {
 		// Notification service routes
 		if notificationClient := getServiceClient(serviceClients, "notification-service", cfg.NotificationServiceURL, "notification-service"); notificationClient != nil {
 			notifications := protected.Group("/notifications")
-			notifications.Use(authMiddleware.RequireRoles("customer", "driver", "dispatcher", "admin"))
+			notifications.Use(authMiddleware.RequireRoles("customer", "dispatcher", "admin"))
 			{
 				notifications.Any("", notificationClient.HandleWithPrefix("/api/v1/notifications"))
 				notifications.Any("/*path", notificationClient.HandleWithPrefix("/api/v1/notifications"))
