@@ -28,11 +28,10 @@ const (
 )
 
 type JWTClaims struct {
-	UserID   string   `json:"sub"`
-	Roles    []string `json:"realm_access.roles"`
-	Username string   `json:"preferred_username"`
-	Issuer   string   `json:"iss"`
-	Audience []string `json:"aud"`
+	RealmAccess struct {
+		Roles []string `json:"roles"`
+	} `json:"realm_access"`
+	Username string `json:"preferred_username"`
 	jwt.RegisteredClaims
 }
 
@@ -155,8 +154,8 @@ func (m *AuthMiddleware) Validate() gin.HandlerFunc {
 		}
 
 		// Set user context
-		c.Set(UserIDKey, claims.UserID)
-		c.Set(RolesKey, claims.Roles)
+		c.Set(UserIDKey, claims.Subject)
+		c.Set(RolesKey, claims.RealmAccess.Roles)
 		c.Set(UsernameKey, claims.Username)
 
 		c.Next()

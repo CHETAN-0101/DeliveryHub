@@ -40,7 +40,7 @@ type Config struct {
 
 func Load() *Config {
 	port := getEnv("PORT", "8082")
-	grpcPort := getEnv("GRPC_PORT", "9092")
+	grpcPort := getEnv("GRPC_PORT", "9096")
 	return &Config{
 		Port:              port,
 		GRPCPort:          grpcPort,
@@ -69,7 +69,7 @@ func Load() *Config {
 		InstanceID:        getEnv("INSTANCE_ID", "driver-service:"+port),
 		HostName:          getEnv("HOSTNAME", "localhost"),
 		PortInt:           getEnvInt("PORT_INT", 8082),
-		GRPCPortInt:       getEnvInt("GRPC_PORT_INT", 9092),
+		GRPCPortInt:       getEnvInt("GRPC_PORT_INT", 9096),
 	}
 }
 

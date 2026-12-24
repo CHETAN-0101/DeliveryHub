@@ -156,7 +156,7 @@ export const notificationApi = {
 export const authApi = {
   login: (username: string, password: string) => {
     const realm = import.meta.env.VITE_KEYCLOAK_REALM || 'deliveryhub';
-    const clientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'delivery-client';
+    const clientId = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || (import.meta.env.DEV ? 'delivery-web' : 'delivery-client');
     // Use relative URL so Vite dev proxy routes /realms/* to Keycloak.
     // In production builds, this path must also be proxied at the web server level.
     return api.post(

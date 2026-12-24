@@ -11,8 +11,8 @@ services:
     container_name: deliveryhub-eureka-server
     environment:
       - EUREKA_SERVER_PORT=8761
-      - EUREKA_USER=${EUREKA_USER}
-      - EUREKA_PASSWORD=${EUREKA_PASSWORD}
+      - EUREKA_USER=${EUREKA_USER:-admin}
+      - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - EUREKA_HOSTNAME=eureka-server
       - KEYCLOAK_URL=${KEYCLOAK_URL:-http://keycloak:8080}
       - KEYCLOAK_REALM=${KEYCLOAK_REALM:-deliveryhub}
@@ -27,7 +27,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8761/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8761/actuator/health"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -45,10 +45,10 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # Init script creates all three databases and runs the SQL files
-      - ./init-scripts/init-all-dbs.sh:/docker-entrypoint-initdb.d/00_init.sh:ro
-      - ./init-scripts/order-init.sql:/docker-entrypoint-initdb.d/order-init.sql:ro
-      - ./init-scripts/driver-init.sql:/docker-entrypoint-initdb.d/driver-init.sql:ro
-      - ./init-scripts/notification-init.sql:/docker-entrypoint-initdb.d/notification-init.sql:ro
+      - ./init-scripts/init-all-dbs.sh:/docker-entrypoint-initdb.d/00_init.sh:ro,Z
+      - ./init-scripts/order-init.sql:/docker-entrypoint-initdb.d/order-init.sql:ro,Z
+      - ./init-scripts/driver-init.sql:/docker-entrypoint-initdb.d/driver-init.sql:ro,Z
+      - ./init-scripts/notification-init.sql:/docker-entrypoint-initdb.d/notification-init.sql:ro,Z
     ports:
       - "5432:5432"
     healthcheck:
@@ -114,17 +114,25 @@ services:
     container_name: deliveryhub-keycloak
     command: start-dev --import-realm
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HOSTNAME_STRICT: "false"
       KC_HOSTNAME_STRICT_HTTPS: "false"
       KC_HTTP_ENABLED: "true"
     volumes:
-      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro,Z
     ports:
       - "8090:8080"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health/ready"]
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /realms/deliveryhub HTTP/1.1\r\nHost: keycloak:8080\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status rest <&3
+          test "$$status" = 200
       interval: 15s
       timeout: 10s
       retries: 10
@@ -137,7 +145,7 @@ services:
     container_name: deliveryhub-otel-collector
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
-      - ./otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - ./otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro,Z
     ports:
       - "4317:4317"   # OTLP gRPC
       - "4318:4318"   # OTLP HTTP
@@ -176,7 +184,7 @@ services:
       - "--web.console.templates=/etc/prometheus/consoles"
       - "--web.enable-lifecycle"
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
       - prometheus_data:/prometheus
     ports:
       - "9090:9090"
@@ -193,8 +201,8 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_INSTALL_PLUGINS: grafana-piechart-panel
     volumes:
-      - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
-      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro,Z
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro,Z
       - grafana_data:/var/lib/grafana
     ports:
       - "3000:3000"
@@ -215,6 +223,9 @@ services:
     container_name: deliveryhub-api-gateway
     environment:
       - PORT=${GATEWAY_PORT:-8080}
+      - REDIS_HOST=${REDIS_HOST:-redis}
+      - REDIS_PORT=${REDIS_PORT:-6379}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - KEYCLOAK_URL=${KEYCLOAK_URL:-http://keycloak:8080}
       - KEYCLOAK_REALM=${KEYCLOAK_REALM:-deliveryhub}
       - KEYCLOAK_CLIENT_ID=${KEYCLOAK_CLIENT_ID:-delivery-client}
@@ -230,7 +241,7 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - EUREKA_ENABLED=true
-      - EUREKA_URLS=http://admin:admin@eureka-server:8761/eureka
+      - EUREKA_URLS=http://${EUREKA_USER:-admin}:${EUREKA_PASSWORD:-admin}@eureka-server:8761/eureka
       - EUREKA_USERNAME=${EUREKA_USER:-admin}
       - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - APP_NAME=api-gateway
@@ -257,7 +268,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -285,8 +296,8 @@ services:
       - EUREKA_ENABLED=true
       - EUREKA_HOST=eureka-server
       - EUREKA_PORT=8761
-      - EUREKA_USER=${EUREKA_USER}
-      - EUREKA_PASSWORD=${EUREKA_PASSWORD}
+      - EUREKA_USER=${EUREKA_USER:-admin}
+      - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - HOSTNAME=order-service
     ports:
       - "8081:8081"
@@ -302,7 +313,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/api/v1/actuator/health"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -317,7 +328,7 @@ services:
     container_name: deliveryhub-driver-service
     environment:
       - PORT=${DRIVER_SERVICE_PORT:-8082}
-      - GRPC_PORT=9096
+      - GRPC_PORT=${DRIVER_GRPC_PORT:-9096}
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=${DRIVER_DB_NAME:-driver_db}
@@ -334,14 +345,14 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - EUREKA_ENABLED=true
-      - EUREKA_URLS=http://admin:admin@eureka-server:8761/eureka
+      - EUREKA_URLS=http://${EUREKA_USER:-admin}:${EUREKA_PASSWORD:-admin}@eureka-server:8761/eureka
       - EUREKA_USERNAME=${EUREKA_USER:-admin}
       - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - APP_NAME=driver-service
       - INSTANCE_ID=driver-service:8082
       - HOSTNAME=driver-service
       - PORT_INT=8082
-      - GRPC_PORT_INT=9096
+      - GRPC_PORT_INT=${DRIVER_GRPC_PORT:-9096}
     ports:
       - "8082:8082"
     depends_on:
@@ -358,7 +369,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8082/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -373,13 +384,13 @@ services:
     container_name: deliveryhub-dispatch-service
     environment:
       - PORT=${DISPATCH_SERVICE_PORT:-8083}
-      - GRPC_PORT=9097
+      - GRPC_PORT=${DISPATCH_GRPC_PORT:-9097}
       - REDIS_HOST=${REDIS_HOST:-redis}
       - REDIS_PORT=${REDIS_PORT:-6379}
       - REDIS_PASSWORD=${REDIS_PASSWORD:-}
       - KAFKA_BROKERS=${KAFKA_BROKERS:-kafka:9092}
       - KAFKA_CONSUMER_GROUP=${KAFKA_CONSUMER_GROUP_DISPATCH:-dispatch-service-group}
-      - DRIVER_SERVICE_GRPC_ADDR=driver-service:9096
+      - DRIVER_SERVICE_GRPC_ADDR=driver-service:${DRIVER_GRPC_PORT:-9096}
       - ORDER_SERVICE_URL=http://order-service:8081
       - KEYCLOAK_URL=${KEYCLOAK_URL:-http://keycloak:8080}
       - KEYCLOAK_REALM=${KEYCLOAK_REALM:-deliveryhub}
@@ -387,14 +398,14 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - EUREKA_ENABLED=true
-      - EUREKA_URLS=http://admin:admin@eureka-server:8761/eureka
+      - EUREKA_URLS=http://${EUREKA_USER:-admin}:${EUREKA_PASSWORD:-admin}@eureka-server:8761/eureka
       - EUREKA_USERNAME=${EUREKA_USER:-admin}
       - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - APP_NAME=dispatch-service
       - INSTANCE_ID=dispatch-service:8083
       - HOSTNAME=dispatch-service
       - PORT_INT=8083
-      - GRPC_PORT_INT=9097
+      - GRPC_PORT_INT=${DISPATCH_GRPC_PORT:-9097}
     ports:
       - "8083:8083"
     depends_on:
@@ -413,7 +424,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8083/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8083/health"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -441,10 +452,11 @@ services:
       - EUREKA_ENABLED=true
       - EUREKA_HOST=eureka-server
       - EUREKA_PORT=8761
-      - EUREKA_USER=${EUREKA_USER}
-      - EUREKA_PASSWORD=${EUREKA_PASSWORD}
+      - EUREKA_USER=${EUREKA_USER:-admin}
+      - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - HOSTNAME=notification-service
       # Notification Providers
+      - NOTIFICATION_MOCK_ENABLED=true
       - SENDGRID_API_KEY=${SENDGRID_API_KEY:-}
       - SENDGRID_FROM_EMAIL=${SENDGRID_FROM_EMAIL:-noreply@deliveryhub.com}
       - SENDGRID_FROM_NAME=${SENDGRID_FROM_NAME:-DeliveryHub}
@@ -467,7 +479,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8084/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8084/api/v1/actuator/health"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -482,7 +494,7 @@ services:
     container_name: deliveryhub-ai-service
     environment:
       - PORT=${AI_SERVICE_PORT:-8085}
-      - GRPC_PORT=9098
+      - GRPC_PORT=${AI_GRPC_PORT:-9098}
       - AI_PROVIDER=${AI_PROVIDER:-CEREBRAS}
       - CEREBRAS_API_KEY=${CEREBRAS_API_KEY:-}
       - AI_BASE_URL=${AI_BASE_URL:-https://api.cerebras.ai/v1}
@@ -498,14 +510,14 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - LOG_FORMAT=${LOG_FORMAT:-json}
       - EUREKA_ENABLED=true
-      - EUREKA_URLS=http://admin:admin@eureka-server:8761/eureka
+      - EUREKA_URLS=http://${EUREKA_USER:-admin}:${EUREKA_PASSWORD:-admin}@eureka-server:8761/eureka
       - EUREKA_USERNAME=${EUREKA_USER:-admin}
       - EUREKA_PASSWORD=${EUREKA_PASSWORD:-admin}
       - APP_NAME=ai-service
       - INSTANCE_ID=ai-service:8085
       - HOSTNAME=ai-service
       - PORT_INT=8085
-      - GRPC_PORT_INT=9098
+      - GRPC_PORT_INT=${AI_GRPC_PORT:-9098}
     ports:
       - "8085:8085"
     depends_on:
@@ -522,7 +534,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8085/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8085/health"]
       interval: 10s
       timeout: 5s
       retries: 5

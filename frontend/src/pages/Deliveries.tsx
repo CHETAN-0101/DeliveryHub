@@ -1,3 +1,5 @@
+import LocationField from '../components/LocationField';
+import { emptyLocations, locationError, locationPayload } from '../lib/locations';
 import { useState, useEffect, useCallback } from 'react';
 import { Plus, Search, X, ChevronLeft, ChevronRight, Package, MapPin, Scale } from 'lucide-react';
 import Header from '../components/Header';
@@ -74,7 +76,10 @@ export default function DeliveriesPage() {
       setShowCreateModal(false);
       addToast('success', `Delivery created! ID: ${res.data.id.slice(0, 8)}...`);
     } catch {
-      // Demo fallback
+      if (!isDemoMode) {
+        addToast('error', 'Could not save this delivery. Please try again.');
+        return;
+      }
       const newDelivery: Delivery = {
         id: Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2),
         customerId: 'cust-001',
@@ -323,20 +328,17 @@ function CreateDeliveryModal({
   onCreate: (d: CreateDeliveryRequest) => void;
   submitting: boolean;
 }) {
-  const [form, setForm] = useState<CreateDeliveryRequest>({
-    pickupAddress: '123 Main St, New York, NY',
-    pickupLatitude: 40.7128,
-    pickupLongitude: -74.006,
-    dropoffAddress: '456 Broadway, New York, NY',
-    dropoffLatitude: 40.7589,
-    dropoffLongitude: -73.9851,
+  const [form, setForm] = useState({
+    ...emptyLocations,
     packageType: 'DOCUMENTS',
     packageWeight: 0.5,
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onCreate(form);
+    if (locationError(form, 'pickup') || locationError(form, 'dropoff')) return;
+    const request = { ...form, ...locationPayload(form) };
+    onCreate(request);
   };
 
   return (
@@ -355,49 +357,10 @@ function CreateDeliveryModal({
 
         <form onSubmit={handleSubmit}>
           <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div className="input-group" style={{ gridColumn: '1/-1' }}>
-              <label className="input-label">Pickup Address</label>
-              <input
-                id="input-pickup-address"
-                className="input"
-                value={form.pickupAddress}
-                onChange={(e) => setForm({ ...form, pickupAddress: e.target.value })}
-                placeholder="123 Main St..."
-                required
-              />
-            </div>
-            <div className="input-group">
-              <label className="input-label">Pickup Latitude</label>
-              <input id="input-pickup-lat" type="number" step="0.0001" className="input" value={form.pickupLatitude}
-                onChange={(e) => setForm({ ...form, pickupLatitude: parseFloat(e.target.value) })} required />
-            </div>
-            <div className="input-group">
-              <label className="input-label">Pickup Longitude</label>
-              <input id="input-pickup-lng" type="number" step="0.0001" className="input" value={form.pickupLongitude}
-                onChange={(e) => setForm({ ...form, pickupLongitude: parseFloat(e.target.value) })} required />
-            </div>
-
-            <div className="input-group" style={{ gridColumn: '1/-1' }}>
-              <label className="input-label">Dropoff Address</label>
-              <input
-                id="input-dropoff-address"
-                className="input"
-                value={form.dropoffAddress}
-                onChange={(e) => setForm({ ...form, dropoffAddress: e.target.value })}
-                placeholder="456 Broadway..."
-                required
-              />
-            </div>
-            <div className="input-group">
-              <label className="input-label">Dropoff Latitude</label>
-              <input id="input-dropoff-lat" type="number" step="0.0001" className="input" value={form.dropoffLatitude}
-                onChange={(e) => setForm({ ...form, dropoffLatitude: parseFloat(e.target.value) })} required />
-            </div>
-            <div className="input-group">
-              <label className="input-label">Dropoff Longitude</label>
-              <input id="input-dropoff-lng" type="number" step="0.0001" className="input" value={form.dropoffLongitude}
-                onChange={(e) => setForm({ ...form, dropoffLongitude: parseFloat(e.target.value) })} required />
-            </div>
+            {(['pickup', 'dropoff'] as const).map(stop => (
+              <LocationField key={stop} stop={stop} fields={form}
+                onChange={change => setForm(prev => ({ ...prev, ...change }))} />
+            ))}
 
             <div className="input-group">
               <label className="input-label">Package Type</label>
@@ -420,7 +383,8 @@ function CreateDeliveryModal({
             <button id="btn-cancel-create" type="button" className="btn btn-secondary" onClick={onClose}>
               Cancel
             </button>
-            <button id="btn-submit-create" type="submit" className="btn btn-primary" disabled={submitting}>
+            <button id="btn-submit-create" type="submit" className="btn btn-primary"
+              disabled={submitting || !!locationError(form, 'pickup') || !!locationError(form, 'dropoff')}>
               {submitting ? <span className="spinner" /> : <Plus size={14} />}
               Create Delivery
             </button>

@@ -1,0 +1,4 @@
+# Preserve the original project name and existing local volumes.
+name: docker-compose
+include:
+  - infra/docker-compose/docker-compose.yml

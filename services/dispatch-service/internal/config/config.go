@@ -46,7 +46,7 @@ func Load() *Config {
 		RedisPassword:           getEnv("REDIS_PASSWORD", ""),
 		KafkaBrokers:            getEnv("KAFKA_BROKERS", "localhost:9092"),
 		KafkaConsumerGroup:      getEnv("KAFKA_CONSUMER_GROUP", "dispatch-service-group"),
-		DriverServiceGRPCAddr:   getEnv("DRIVER_SERVICE_GRPC_ADDR", "localhost:9092"),
+		DriverServiceGRPCAddr:   getEnv("DRIVER_SERVICE_GRPC_ADDR", "localhost:9096"),
 		OrderServiceURL:         getEnv("ORDER_SERVICE_URL", "http://localhost:8081"),
 		KeycloakURL:             getEnv("KEYCLOAK_URL", "http://localhost:8090"),
 		KeycloakRealm:           getEnv("KEYCLOAK_REALM", "deliveryhub"),

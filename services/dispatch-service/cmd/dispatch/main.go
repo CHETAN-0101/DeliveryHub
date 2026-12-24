@@ -112,7 +112,7 @@ func main() {
 			// Use gRPC port from metadata or default
 			grpcPort := instances[0].Metadata["grpc-port"]
 			if grpcPort == "" {
-				grpcPort = "9092"
+				grpcPort = "9096"
 			}
 			driverServiceGRPCAddr = fmt.Sprintf("%s:%s", instances[0].IPAddr, grpcPort)
 			log.Printf("Discovered driver-service gRPC at: %s", driverServiceGRPCAddr)

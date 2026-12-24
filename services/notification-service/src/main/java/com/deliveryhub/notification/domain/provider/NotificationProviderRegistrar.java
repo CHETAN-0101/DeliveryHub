@@ -4,7 +4,6 @@ import com.deliveryhub.notification.domain.service.NotificationSender;
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
@@ -29,7 +28,7 @@ public class NotificationProviderRegistrar {
         // Sort providers: real providers first (non-Mock), then mock providers
         // This ensures real providers take precedence via putIfAbsent in NotificationSender
         providers.stream()
-            .sorted(Comparator.comparing(p -> p.getClass().getSimpleName().startsWith("Mock") ? 1 : 0))
+            .sorted(Comparator.comparing(p -> p instanceof MockNotificationProvider ? 1 : 0))
             .forEach(provider -> {
                 notificationSender.registerProvider(provider);
                 log.debug("Registered notification provider: {} for channel {}", 

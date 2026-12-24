@@ -1,6 +1,7 @@
 package com.deliveryhub.notification.domain.provider;
 
 import com.deliveryhub.notification.config.NotificationProviderProperties;
+import com.deliveryhub.notification.config.ProviderConditions;
 import com.deliveryhub.notification.domain.model.Notification;
 import com.deliveryhub.notification.domain.model.NotificationChannel;
 import com.sendgrid.Method;
@@ -15,13 +16,13 @@ import io.github.resilience4j.retry.annotation.Retry;
 import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 
 import java.util.concurrent.CompletableFuture;
 
 @Component
-@ConditionalOnProperty(prefix = "notification.sendgrid", name = "api-key")
+@Conditional(ProviderConditions.SendGrid.class)
 public class SendGridEmailProvider implements NotificationProvider {
 
     private static final Logger log = LoggerFactory.getLogger(SendGridEmailProvider.class);
@@ -75,7 +76,7 @@ public class SendGridEmailProvider implements NotificationProvider {
             }
         } catch (Exception e) {
             log.error("Failed to send email via SendGrid for notification {}", notification.getId(), e);
-            throw e; // Re-throw for retry/circuit breaker
+            throw new IllegalStateException("SendGrid email failed", e);
         }
     }
 

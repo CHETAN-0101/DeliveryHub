@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const { login, demoLogin } = useAuth();
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('customer1');
   const [password, setPassword] = useState('password');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -17,7 +17,7 @@ export default function LoginPage() {
     try {
       await login(username, password);
     } catch {
-      setError('Login failed. Please check your credentials.');
+      setError('Check your credentials and Keycloak connection, or use Quick Demo Access.');
     } finally {
       setLoading(false);
     }

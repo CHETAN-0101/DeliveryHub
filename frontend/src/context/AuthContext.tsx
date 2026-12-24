@@ -21,7 +21,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Demo users for offline/demo mode (only used when Keycloak is unreachable)
+// Demo users for Quick Demo Access
 const DEMO_USERS: Record<string, AuthUser> = {
   admin: {
     id: 'admin-001',
@@ -55,7 +55,7 @@ const DEMO_USERS: Record<string, AuthUser> = {
 
 const KEYCLOAK_URL = import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8090';
 const KEYCLOAK_REALM = import.meta.env.VITE_KEYCLOAK_REALM || 'deliveryhub';
-const KEYCLOAK_CLIENT_ID = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'delivery-client';
+const KEYCLOAK_CLIENT_ID = import.meta.env.VITE_KEYCLOAK_CLIENT_ID || (import.meta.env.DEV ? 'delivery-web' : 'delivery-client');
 
 // In development, use relative /realms/... path so Vite proxy routes it to Keycloak.
 // In production, use the absolute KEYCLOAK_URL.
@@ -101,45 +101,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const login = async (username: string, password: string) => {
-    // 1) Try real Keycloak login via proxy (avoids CORS in dev)
-    try {
-      const res = await axios.post(
-        KEYCLOAK_TOKEN_URL,
-        new URLSearchParams({
-          grant_type: 'password',
-          client_id: KEYCLOAK_CLIENT_ID,
-          username,
-          password,
-        }),
-        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 5000 }
-      );
-
-      const accessToken: string = res.data.access_token;
-      const payload = parseJwtPayload(accessToken);
-
-      const realmRoles = (payload.realm_access as { roles?: string[] })?.roles ?? [];
-      const validRoles = realmRoles.filter((r) => ['admin', 'customer', 'driver', 'dispatcher'].includes(r));
-      const primaryRole = validRoles[0] || 'customer';
-
-      const authUser: AuthUser = {
-        id: (payload.sub as string) || username,
+    const res = await axios.post(
+      KEYCLOAK_TOKEN_URL,
+      new URLSearchParams({
+        grant_type: 'password',
+        client_id: KEYCLOAK_CLIENT_ID,
         username,
-        email: (payload.email as string) || `${username}@deliveryhub.com`,
-        role: primaryRole as AuthUser['role'],
-        name: (payload.name as string) || username,
-      };
+        password,
+      }),
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 5000 }
+    );
 
-      _persist(authUser, accessToken, false);
-      return;
-    } catch {
-      // Keycloak unreachable or credentials wrong → fall through to demo mode
-      console.warn('Keycloak login failed, falling back to demo mode');
-    }
+    const accessToken: string = res.data.access_token;
+    const payload = parseJwtPayload(accessToken);
 
-    // 2) Demo / offline fallback — only for specific demo users
-    const demoUser = DEMO_USERS[username] ?? DEMO_USERS.customer;
-    const demoToken = `demo-token-${Date.now()}`;
-    _persist(demoUser, demoToken, true);
+    const realmRoles = (payload.realm_access as { roles?: string[] })?.roles ?? [];
+    const validRoles = realmRoles.filter((r) => ['admin', 'customer', 'driver', 'dispatcher'].includes(r));
+    const primaryRole = validRoles[0] || 'customer';
+
+    const authUser: AuthUser = {
+      id: (payload.sub as string) || username,
+      username,
+      email: (payload.email as string) || `${username}@deliveryhub.com`,
+      role: primaryRole as AuthUser['role'],
+      name: (payload.name as string) || username,
+    };
+
+    _persist(authUser, accessToken, false);
   };
 
   const demoLogin = (role: AuthUser['role']) => {

@@ -9,8 +9,9 @@ import com.twilio.Twilio;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Bean;
+import org.springframework.util.StringUtils;
 import org.springframework.context.annotation.Configuration;
 
 import jakarta.annotation.PostConstruct;
@@ -31,16 +32,15 @@ public class NotificationProviderConfig {
 
     @PostConstruct
     public void init() {
-        if (properties.getTwilio().getAccountSid() != null && properties.getTwilio().getAuthToken() != null) {
+        if (StringUtils.hasText(properties.getTwilio().getAccountSid()) && StringUtils.hasText(properties.getTwilio().getAuthToken())) {
             Twilio.init(properties.getTwilio().getAccountSid(), properties.getTwilio().getAuthToken());
             log.info("Twilio initialized");
         } else {
             log.warn("Twilio credentials not configured");
         }
 
-        if (properties.getFirebase().getProjectId() != null && properties.getFirebase().getCredentialsPath() != null) {
-            try {
-                FileInputStream serviceAccount = new FileInputStream(properties.getFirebase().getCredentialsPath());
+        if (StringUtils.hasText(properties.getFirebase().getProjectId()) && StringUtils.hasText(properties.getFirebase().getCredentialsPath())) {
+            try (FileInputStream serviceAccount = new FileInputStream(properties.getFirebase().getCredentialsPath())) {
                 FirebaseOptions options = FirebaseOptions.builder()
                         .setCredentials(GoogleCredentials.fromStream(serviceAccount))
                         .setProjectId(properties.getFirebase().getProjectId())
@@ -58,13 +58,13 @@ public class NotificationProviderConfig {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "notification.sendgrid", name = "api-key")
+    @Conditional(ProviderConditions.SendGrid.class)
     public SendGrid sendGrid() {
         return new SendGrid(properties.getSendgrid().getApiKey());
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "notification.firebase", name = "project-id")
+    @Conditional(ProviderConditions.Firebase.class)
     public FirebaseMessaging firebaseMessaging() {
         return FirebaseMessaging.getInstance();
     }

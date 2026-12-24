@@ -75,7 +75,7 @@ func (s *DriverServiceServer) UpdateDriverStatus(ctx context.Context, req *drive
 	}
 
 	if err := s.service.UpdateStatus(ctx, id, newStatus); err != nil {
-		return nil, status.Errorf(codes.FailedPrecondition, err.Error())
+		return nil, status.Error(codes.FailedPrecondition, err.Error())
 	}
 
 	return &drivergrpc.UpdateDriverStatusResponse{Success: true}, nil
@@ -84,7 +84,7 @@ func (s *DriverServiceServer) UpdateDriverStatus(ctx context.Context, req *drive
 func (s *DriverServiceServer) ReserveDriver(ctx context.Context, req *drivergrpc.ReserveDriverRequest) (*drivergrpc.ReserveDriverResponse, error) {
 	success, err := s.service.ReserveDriver(ctx, req.DriverId, req.DeliveryId, 5*time.Minute)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 
 	if !success {
@@ -96,7 +96,7 @@ func (s *DriverServiceServer) ReserveDriver(ctx context.Context, req *drivergrpc
 
 func (s *DriverServiceServer) ReleaseDriverReservation(ctx context.Context, req *drivergrpc.ReleaseDriverReservationRequest) (*drivergrpc.ReleaseDriverReservationResponse, error) {
 	if err := s.service.ReleaseReservation(ctx, req.DriverId); err != nil {
-		return nil, status.Errorf(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 	return &drivergrpc.ReleaseDriverReservationResponse{Success: true}, nil
 }
@@ -111,7 +111,7 @@ func (s *DriverServiceServer) FindNearbyDrivers(ctx context.Context, req *driver
 
 	driverIDs, err := s.service.FindNearbyAvailableDrivers(ctx, req.Latitude, req.Longitude, req.RadiusKm)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, err.Error())
+		return nil, status.Error(codes.Internal, err.Error())
 	}
 
 	if len(driverIDs) > int(req.Limit) {

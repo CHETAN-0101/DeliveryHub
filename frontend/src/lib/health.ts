@@ -38,7 +38,7 @@ async function pingService(svc: { label: string; url: string }): Promise<Service
   } catch (e: unknown) {
     // 401/403 means service is UP (auth required) — not a connectivity failure
     const status = (e as { response?: { status?: number } }).response?.status;
-    if (status === 401 || status === 403 || status === 404) {
+    if (status === 401 || status === 403) {
       return { label: svc.label, url: svc.url, status: 'up', latencyMs: Date.now() - start };
     }
     return { label: svc.label, url: svc.url, status: 'down' };

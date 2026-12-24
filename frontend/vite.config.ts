@@ -7,14 +7,14 @@ export default defineConfig({
   server: {
     port: 3001,
     proxy: {
-      '/api': {
+      '^/(api/|health$)': {
         target: 'http://localhost:8080',
         changeOrigin: true,
-        rewrite: (path) => path,
       },
       '/realms': {
         target: 'http://localhost:8090',
-        changeOrigin: true,
+        headers: { host: 'keycloak:8080' },
+        changeOrigin: false,
       },
     },
   },

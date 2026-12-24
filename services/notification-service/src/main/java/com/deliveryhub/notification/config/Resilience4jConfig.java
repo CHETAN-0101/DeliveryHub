@@ -2,6 +2,7 @@ package com.deliveryhub.notification.config;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.retry.RetryConfig;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiterConfig;
@@ -34,8 +35,7 @@ public class Resilience4jConfig {
     public RetryRegistry retryRegistry() {
         RetryConfig config = RetryConfig.custom()
                 .maxAttempts(3)
-                .waitDuration(Duration.ofSeconds(1))
-                .exponentialBackoffMultiplier(2)
+                .intervalFunction(IntervalFunction.ofExponentialBackoff(1000L, 2.0))
                 .retryExceptions(Exception.class)
                 .build();
 

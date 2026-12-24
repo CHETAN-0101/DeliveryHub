@@ -50,7 +50,7 @@ build-go:
 
 docker-build:
 	@echo "Building Docker images..."
-	docker compose -f infra/docker-compose/docker-compose.yml build
+	docker compose build
 
 # ===========================================
 # Test Targets
@@ -86,17 +86,15 @@ test-e2e:
 
 docker-up:
 	@echo "Starting Docker Compose stack..."
-	docker compose -f infra/docker-compose/docker-compose.yml up --build -d
-	@echo "Waiting for services to be healthy..."
-	@sleep 30
-	docker compose -f infra/docker-compose/docker-compose.yml ps
+	docker compose up --build --wait
+	docker compose ps
 
 docker-down:
 	@echo "Stopping Docker Compose stack..."
-	docker compose -f infra/docker-compose/docker-compose.yml down -v
+	docker compose down
 
 docker-logs:
-	docker compose -f infra/docker-compose/docker-compose.yml logs -f
+	docker compose logs -f
 
 lint:
 	@echo "Running linters..."

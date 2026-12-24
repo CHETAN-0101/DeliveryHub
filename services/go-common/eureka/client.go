@@ -61,7 +61,10 @@ func getLocalIP() string {
 
 // Register registers this instance with Eureka
 func (c *Client) Register(ctx context.Context) error {
-	instance := c.buildInstanceXML()
+	instance, err := c.buildInstanceXML()
+	if err != nil {
+		return fmt.Errorf("encode Eureka registration: %w", err)
+	}
 	
 	for _, eurekaURL := range c.config.EurekaURLs {
 		url := strings.TrimSuffix(eurekaURL, "/") + "/apps/" + c.config.AppName
@@ -319,7 +322,7 @@ func (c *Client) getRoundRobinCounter(appName string) *roundRobinCounter {
 }
 
 // buildInstanceXML builds the XML for instance registration
-func (c *Client) buildInstanceXML() string {
+func (c *Client) buildInstanceXML() (string, error) {
 	instance := Instance{
 		InstanceID: c.config.InstanceID,
 		HostName:   c.config.HostName,
@@ -346,6 +349,6 @@ func (c *Client) buildInstanceXML() string {
 		Metadata: c.config.Metadata,
 	}
 	
-	data, _ := xml.MarshalIndent(instance, "", "  ")
-	return string(data)
+	data, err := xml.MarshalIndent(instance, "", "  ")
+	return string(data), err
 }

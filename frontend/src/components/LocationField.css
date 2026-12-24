@@ -1,0 +1,26 @@
+.location-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--cp-text-soft, var(--text-secondary));
+  --pin: var(--cp-primary, var(--accent-cyan));
+}
+.customer-portal .location-field { --pin: #166356; }
+.location-search { position: relative; }
+.location-search > svg { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); pointer-events: none; }
+.location-field .location-search input { width: 100%; padding-left: 36px; }
+.location-field ul { margin: 0; padding: 4px; border-radius: 10px; border: 1px solid #8192aa55; }
+.location-field li { display: flex; gap: 9px; align-items: center; border-radius: 7px; padding: 10px; line-height: 1.45; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.location-field svg { flex: none; }
+.location-field li[aria-selected=true], .location-field li:hover { background: #14b8a620; color: var(--pin); }
+.location-field a, .location-tools button { color: var(--pin); text-decoration: underline; text-underline-offset: 3px; }
+.location-tools button { padding: 3px 0; font-size: 12px; background: none; border: 0; cursor: pointer; }
+.location-tools, .location-pin { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.location-tools { justify-content: space-between; font-size: 11px; }
+.location-pin { padding: 9px 12px; border-radius: 8px; color: var(--pin); background: #14b8a614; font-variant-numeric: tabular-nums; }
+.location-pin a { margin-left: auto; }
+.location-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.location-pair input { margin-top: 5px; width: 100%; }
+.modal:has(.location-field) { max-height: 92dvh; overflow-y: auto; }

@@ -43,7 +43,7 @@ A production-style microservices reference application demonstrating distributed
 
 ## Technology Stack
 
-- **Languages**: Java 21, Go 1.22
+- **Languages**: Java 21, Go 1.26
 - **Frameworks**: Spring Boot 3.2, Standard Library (Go)
 - **Databases**: PostgreSQL 16 (per-service)
 - **Messaging**: Apache Kafka 3.6 (KRaft mode)
@@ -66,33 +66,42 @@ A production-style microservices reference application demonstrating distributed
 
 ## Quick Start
 
-### Prerequisites
+### Local development
 
-- Docker & Docker Compose
-- Java 21+ (for local development)
-- Go 1.22+ (for local development)
-- kubectl (for Kubernetes deployment)
-
-### Local Development
+Use Docker with Compose 2.20+ and Node.js 22.12+ with npm. Docker builds the Go and Java services. Run these commands from the repository root.
 
 ```bash
-# Clone and navigate
-cd deliveryhub
-
-# Copy environment template
-cp .env.example .env
-
-# Start all services
-docker compose -f infra/docker-compose/docker-compose.yml up --build
-
-# Wait for all services to become healthy (check with docker compose ps)
+# Keep your existing local configuration if you have one.
+cp -n .env.example .env
+docker compose up --build --wait
+docker compose ps
+curl -fsS http://localhost:8080/health
 ```
+
+The first build downloads Go and Maven dependencies. If you copied an older environment template, compare it with `.env.example`. Container connections use `keycloak:8080`, `kafka:9092`, `redis` and `otel-collector:4317` on the Compose network.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://localhost:3001 and sign in with the local customer account (`customer1` / `password`). For offline use, start only the frontend and choose Quick Demo Access. Demo access skips Keycloak and dashboard health polling.
+
+Local Compose uses mock notifications for channels without credentials. Leave the provider credentials blank for local testing. The AI service runs with a mock provider when no Cerebras key is set.
+
+Stop Vite with Ctrl+C. From either the root or `frontend/`, run `docker compose logs --tail 100` to diagnose startup or `docker compose down` to stop the stack and keep its volumes. The included credentials are for local development only.
+
+### Address lookup
+
+Type at least three characters and select a suggestion for each stop. Check the pin on OpenStreetMap before booking. Address searches go to [Photon](https://github.com/komoot/photon) after a short pause, including in demo mode. For offline or private entry, choose **Enter coordinates manually** before typing. For production or higher traffic, set `VITE_PHOTON_URL` in `frontend/.env` to a Photon-compatible search endpoint and restart Vite.
 
 ### Access Points
 
 | Service | URL |
 |---------|-----|
-| API Gateway | http://localhost:8080 |
+| React frontend | http://localhost:3001 |
+| API Gateway | http://localhost:8080/health |
 | Order Service API | http://localhost:8081/api/v1/deliveries |
 | Driver Service API | http://localhost:8082/api/v1/drivers |
 | Dispatch Service | http://localhost:8083 |
@@ -116,9 +125,9 @@ OpenAPI/Swagger UI available at:
 
 ```bash
 # 1. Get token from Keycloak
-TOKEN=$(curl -s -X POST http://localhost:8090/realms/deliveryhub/protocol/openid-connect/token \
+TOKEN=$(curl -s -X POST http://localhost:3001/realms/deliveryhub/protocol/openid-connect/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "grant_type=password&client_id=delivery-client&username=customer1&password=password" | jq -r .access_token)
+  -d "grant_type=password&client_id=delivery-web&username=admin1&password=admin123" | jq -r .access_token)
 
 # 2. Create a driver
 curl -X POST http://localhost:8080/api/v1/drivers \

@@ -1,6 +1,7 @@
 package com.deliveryhub.notification.domain.provider;
 
 import com.deliveryhub.notification.config.NotificationProviderProperties;
+import com.deliveryhub.notification.config.ProviderConditions;
 import com.deliveryhub.notification.domain.model.Notification;
 import com.deliveryhub.notification.domain.model.NotificationChannel;
 import com.twilio.rest.api.v2010.account.Message;
@@ -10,13 +11,13 @@ import io.github.resilience4j.retry.annotation.Retry;
 import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 
 import java.util.concurrent.CompletableFuture;
 
 @Component
-@ConditionalOnProperty(prefix = "notification.twilio", name = "account-sid")
+@Conditional(ProviderConditions.Twilio.class)
 public class TwilioSmsProvider implements NotificationProvider {
 
     private static final Logger log = LoggerFactory.getLogger(TwilioSmsProvider.class);

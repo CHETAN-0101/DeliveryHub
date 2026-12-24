@@ -1,3 +1,5 @@
+import LocationField from '../components/LocationField';
+import { emptyLocations, locationError, locationPayload } from '../lib/locations';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -50,12 +52,7 @@ const PACKAGE_TYPES = [
 ];
 
 const INITIAL_FORM: FormState = {
-  pickupAddress: '',
-  pickupLatitude: '',
-  pickupLongitude: '',
-  dropoffAddress: '',
-  dropoffLatitude: '',
-  dropoffLongitude: '',
+  ...emptyLocations,
   packageType: 'DOCUMENTS',
   packageWeight: '0.5',
 };
@@ -95,28 +92,10 @@ export default function CustomerCreateDelivery() {
   const validateStep = (index: number): FieldErrors => {
     const next: FieldErrors = {};
 
-    if (index === 0) {
-      if (form.pickupAddress.trim().length < 5) {
-        next.pickupAddress = 'Enter the full pickup address (at least 5 characters).';
-      }
-      if (!isFiniteNumber(form.pickupLatitude) || Math.abs(Number(form.pickupLatitude)) > 90) {
-        next.pickupLatitude = 'Latitude must be a number between -90 and 90.';
-      }
-      if (!isFiniteNumber(form.pickupLongitude) || Math.abs(Number(form.pickupLongitude)) > 180) {
-        next.pickupLongitude = 'Longitude must be a number between -180 and 180.';
-      }
-    }
-
-    if (index === 1) {
-      if (form.dropoffAddress.trim().length < 5) {
-        next.dropoffAddress = 'Enter the full drop-off address (at least 5 characters).';
-      }
-      if (!isFiniteNumber(form.dropoffLatitude) || Math.abs(Number(form.dropoffLatitude)) > 90) {
-        next.dropoffLatitude = 'Latitude must be a number between -90 and 90.';
-      }
-      if (!isFiniteNumber(form.dropoffLongitude) || Math.abs(Number(form.dropoffLongitude)) > 180) {
-        next.dropoffLongitude = 'Longitude must be a number between -180 and 180.';
-      }
+    if (index === 0 || index === 1) {
+      const stop = index === 0 ? 'pickup' : 'dropoff';
+      const error = locationError(form, stop);
+      if (error) next[`${stop}Address`] = error;
     }
 
     if (index === 2) {
@@ -150,12 +129,7 @@ export default function CustomerCreateDelivery() {
   };
 
   const buildRequest = (): CreateDeliveryRequest => ({
-    pickupAddress: form.pickupAddress.trim(),
-    pickupLatitude: Number(form.pickupLatitude),
-    pickupLongitude: Number(form.pickupLongitude),
-    dropoffAddress: form.dropoffAddress.trim(),
-    dropoffLatitude: Number(form.dropoffLatitude),
-    dropoffLongitude: Number(form.dropoffLongitude),
+    ...locationPayload(form),
     packageType: form.packageType,
     packageWeight: Number(form.packageWeight),
   });
@@ -272,50 +246,11 @@ export default function CustomerCreateDelivery() {
                   </div>
                 </div>
 
-                <label className="cp-field">
-                  <span className="cp-label">Pickup address</span>
-                  <input
-                    className={`cp-input${errors.pickupAddress ? ' cp-input-error' : ''}`}
-                    value={form.pickupAddress}
-                    onChange={(event) => update('pickupAddress', event.target.value)}
-                    placeholder="e.g. 123 Main St, New York, NY"
-                    autoComplete="street-address"
-                  />
-                  {errors.pickupAddress && <span className="cp-error">{errors.pickupAddress}</span>}
-                </label>
-
-                <div className="cp-form-grid">
-                  <label className="cp-field">
-                    <span className="cp-label">Pickup latitude</span>
-                    <input
-                      className={`cp-input${errors.pickupLatitude ? ' cp-input-error' : ''}`}
-                      value={form.pickupLatitude}
-                      onChange={(event) => update('pickupLatitude', event.target.value)}
-                      inputMode="decimal"
-                      placeholder="40.7128"
-                    />
-                    {errors.pickupLatitude && (
-                      <span className="cp-error">{errors.pickupLatitude}</span>
-                    )}
-                  </label>
-                  <label className="cp-field">
-                    <span className="cp-label">Pickup longitude</span>
-                    <input
-                      className={`cp-input${errors.pickupLongitude ? ' cp-input-error' : ''}`}
-                      value={form.pickupLongitude}
-                      onChange={(event) => update('pickupLongitude', event.target.value)}
-                      inputMode="decimal"
-                      placeholder="-74.0060"
-                    />
-                    {errors.pickupLongitude && (
-                      <span className="cp-error">{errors.pickupLongitude}</span>
-                    )}
-                  </label>
-                </div>
-                <p className="cp-hint">
-                  Coordinates are required by the delivery service so the driver can navigate
-                  precisely to the pickup point.
-                </p>
+                <LocationField customer stop="pickup" fields={form} error={errors.pickupAddress}
+                  onChange={change => {
+                    setForm(prev => ({ ...prev, ...change }));
+                    setErrors({});
+                  }} />
               </div>
             )}
 
@@ -331,48 +266,11 @@ export default function CustomerCreateDelivery() {
                   </div>
                 </div>
 
-                <label className="cp-field">
-                  <span className="cp-label">Drop-off address</span>
-                  <input
-                    className={`cp-input${errors.dropoffAddress ? ' cp-input-error' : ''}`}
-                    value={form.dropoffAddress}
-                    onChange={(event) => update('dropoffAddress', event.target.value)}
-                    placeholder="e.g. 456 Broadway, New York, NY"
-                    autoComplete="street-address"
-                  />
-                  {errors.dropoffAddress && (
-                    <span className="cp-error">{errors.dropoffAddress}</span>
-                  )}
-                </label>
-
-                <div className="cp-form-grid">
-                  <label className="cp-field">
-                    <span className="cp-label">Drop-off latitude</span>
-                    <input
-                      className={`cp-input${errors.dropoffLatitude ? ' cp-input-error' : ''}`}
-                      value={form.dropoffLatitude}
-                      onChange={(event) => update('dropoffLatitude', event.target.value)}
-                      inputMode="decimal"
-                      placeholder="40.7589"
-                    />
-                    {errors.dropoffLatitude && (
-                      <span className="cp-error">{errors.dropoffLatitude}</span>
-                    )}
-                  </label>
-                  <label className="cp-field">
-                    <span className="cp-label">Drop-off longitude</span>
-                    <input
-                      className={`cp-input${errors.dropoffLongitude ? ' cp-input-error' : ''}`}
-                      value={form.dropoffLongitude}
-                      onChange={(event) => update('dropoffLongitude', event.target.value)}
-                      inputMode="decimal"
-                      placeholder="-73.9851"
-                    />
-                    {errors.dropoffLongitude && (
-                      <span className="cp-error">{errors.dropoffLongitude}</span>
-                    )}
-                  </label>
-                </div>
+                <LocationField customer stop="dropoff" fields={form} error={errors.dropoffAddress}
+                  onChange={change => {
+                    setForm(prev => ({ ...prev, ...change }));
+                    setErrors({});
+                  }} />
               </div>
             )}
 
@@ -566,7 +464,7 @@ export default function CustomerCreateDelivery() {
             <ul className="cp-tip-list">
               <li>You can track the delivery as soon as it is created.</li>
               <li>Cancellation is available until the delivery is completed.</li>
-              <li>Coordinates help drivers reach both addresses accurately.</li>
+              <li>Check the selected pins on the map before booking.</li>
             </ul>
           </div>
         </aside>

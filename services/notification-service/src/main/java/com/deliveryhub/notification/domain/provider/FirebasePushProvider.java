@@ -1,17 +1,17 @@
 package com.deliveryhub.notification.domain.provider;
 
+import com.deliveryhub.notification.config.ProviderConditions;
 import com.deliveryhub.notification.domain.model.Notification;
 import com.deliveryhub.notification.domain.model.NotificationChannel;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
-import com.google.firebase.messaging.Notification as FirebaseNotification;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import io.github.resilience4j.timelimiter.annotation.TimeLimiter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @Component
-@ConditionalOnProperty(prefix = "notification.firebase", name = "project-id")
+@Conditional(ProviderConditions.Firebase.class)
 public class FirebasePushProvider implements NotificationProvider {
 
     private static final Logger log = LoggerFactory.getLogger(FirebasePushProvider.class);
@@ -59,7 +59,7 @@ public class FirebasePushProvider implements NotificationProvider {
 
             Message message = Message.builder()
                     .setToken(fcmToken)
-                    .setNotification(FirebaseNotification.builder()
+                    .setNotification(com.google.firebase.messaging.Notification.builder()
                             .setTitle(notification.getSubject())
                             .setBody(notification.getBody())
                             .build())
@@ -72,7 +72,7 @@ public class FirebasePushProvider implements NotificationProvider {
             return true;
         } catch (FirebaseMessagingException e) {
             log.error("Failed to send push via Firebase for notification {}", notification.getId(), e);
-            throw e;
+            throw new IllegalStateException("Firebase push failed", e);
         }
     }
 

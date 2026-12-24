@@ -15,6 +15,7 @@ type Application struct {
 
 // Instance represents a service instance in Eureka
 type Instance struct {
+	XMLName          xml.Name          `xml:"instance"`
 	InstanceID       string            `xml:"instanceId"`
 	HostName         string            `xml:"hostName"`
 	App              string            `xml:"app"`
@@ -28,8 +29,8 @@ type Instance struct {
 	VIPAddress       string            `xml:"vipAddress"`
 	SecureVIPAddress string            `xml:"secureVipAddress"`
 	DataCenterInfo   DataCenterInfo    `xml:"dataCenterInfo"`
-	Metadata         map[string]string `xml:"metadata"`
-	LastUpdated      string            `xml:"lastUpdatedTimestamp"`
+	Metadata         Metadata          `xml:"metadata"`
+	LastUpdated      string            `xml:"lastUpdatedTimestamp,omitempty"`
 }
 
 // Port represents the port configuration

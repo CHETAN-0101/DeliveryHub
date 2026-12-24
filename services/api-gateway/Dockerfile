@@ -1,10 +1,7 @@
 # Build stage — context must be ../../services (parent of api-gateway)
-FROM golang:1.22-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
 WORKDIR /workspace
-
-# Install only what's needed (no make)
-RUN apk add --no-cache git
 
 # Copy go-common (local dependency)
 COPY go-common/ ./go-common/
@@ -15,10 +12,10 @@ COPY api-gateway/ ./api-gateway/
 WORKDIR /workspace/api-gateway
 
 # Download dependencies (go-common resolved via replace directive pointing to ../go-common)
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 # Build with stripped debug info for smaller binary
-RUN CGO_ENABLED=0 GOOS=linux go build \
+RUN --mount=type=cache,target=/go/pkg/mod CGO_ENABLED=0 GOOS=linux go build \
     -ldflags='-w -s -extldflags "-static"' \
     -a -o api-gateway ./cmd/gateway
 
@@ -27,7 +24,7 @@ FROM alpine:3.19
 
 WORKDIR /app
 
-RUN apk add --no-cache ca-certificates wget
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
 RUN addgroup -g 1000 -S appgroup && \
     adduser -u 1000 -S appuser -G appgroup

@@ -3,13 +3,11 @@ FROM maven:3.9-eclipse-temurin-21-alpine AS builder
 
 WORKDIR /app
 
-# Download dependencies first for better layer caching
 COPY pom.xml .
-RUN mvn dependency:go-offline -B -q
 
 # Copy source and build
 COPY src ./src
-RUN mvn clean package -DskipTests -B -q
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp package -Dmaven.test.skip=true
 
 # Runtime stage — JRE only (much smaller than JDK)
 FROM eclipse-temurin:21-jre-alpine

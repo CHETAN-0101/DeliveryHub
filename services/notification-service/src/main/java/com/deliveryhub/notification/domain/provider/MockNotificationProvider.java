@@ -4,11 +4,9 @@ import com.deliveryhub.notification.domain.model.Notification;
 import com.deliveryhub.notification.domain.model.NotificationChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.util.Random;
 
-@Component
 public class MockNotificationProvider implements NotificationProvider {
 
     private static final Logger log = LoggerFactory.getLogger(MockNotificationProvider.class);

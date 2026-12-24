@@ -30,6 +30,26 @@
   "oauth2DevicePollingInterval": 5,
   "clients": [
     {
+      "clientId": "delivery-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "webOrigins": ["http://localhost:3001"],
+      "defaultClientScopes": ["roles", "profile", "email", "web-origins"],
+      "protocolMappers": [
+        {
+          "name": "gateway-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "delivery-client",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "delivery-client",
       "name": "DeliveryHub Client",
       "description": "Main client for DeliveryHub services",
@@ -199,9 +219,5 @@
     }
   ],
   "defaultGroups": [],
-  "requiredActions": [],
-  "permittedRedirectUris": [
-    "http://localhost:8080/*",
-    "http://localhost:3000/*"
-  ]
+  "requiredActions": []
 }

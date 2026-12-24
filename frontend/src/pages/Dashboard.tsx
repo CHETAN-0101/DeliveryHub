@@ -73,13 +73,14 @@ export default function Dashboard() {
 
   // Real-time health check — poll every 30s
   useEffect(() => {
+    if (isDemoMode) return;
     const runCheck = () => {
       checkAllServices().then(setServiceHealth).catch(() => {});
     };
     runCheck();
     const interval = setInterval(runCheck, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isDemoMode]);
 
   const statusDist = getStatusDistribution(deliveries);
   const recentDeliveries = deliveries.slice(0, 8);
@@ -378,7 +379,9 @@ export default function Dashboard() {
             <AlertCircle size={14} color="var(--accent-emerald)" />
             <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>System Health</span>
           </div>
-          {serviceHealth.length === 0 ? (
+          {isDemoMode ? (
+            <span>Live checks paused in demo mode</span>
+          ) : serviceHealth.length === 0 ? (
             // Skeleton while checking
             [...Array(6)].map((_, i) => (
               <div key={i} className="skeleton" style={{ height: 18, width: 100, borderRadius: 4 }} />

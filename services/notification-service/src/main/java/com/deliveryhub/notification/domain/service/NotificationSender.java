@@ -45,7 +45,7 @@ public class NotificationSender {
     }
 
     public void registerProvider(NotificationProvider provider) {
-        providers.put(provider.getChannel(), provider);
+        providers.putIfAbsent(provider.getChannel(), provider);
         log.info("Registered notification provider for channel: {}", provider.getChannel());
     }
 
@@ -62,7 +62,7 @@ public class NotificationSender {
     @Transactional
     public void send(Notification notification) {
         try {
-            NotificationProvider provider = providers.get(notification.getChannel());
+            NotificationProvider provider = providers.get(notification.getChannel().name());
             if (provider == null) {
                 throw new IllegalStateException("No provider found for channel: " + notification.getChannel());
             }
